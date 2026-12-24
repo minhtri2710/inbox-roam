@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "beowulf.inbox",
+	"version": "0.1.0",
+	"title": "Decision cards",
+	"description": "An agent asks several questions in one card; you answer in the conversation or the Inbox, and it gets one compact reply.",
+	"icon": "inbox",
+	"requires": ["pi.harness", "pi.things"]
+}
