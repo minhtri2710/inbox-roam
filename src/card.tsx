@@ -111,7 +111,8 @@ export function DecisionCard({
 				<Answering
 					decline={decline}
 					declineFailed={failed}
-					declining={pending || !canAnswer}
+					canDecline={canAnswer}
+					declining={pending}
 					questions={input.questions}
 					request={request}
 				/>
@@ -131,12 +132,14 @@ function Answering({
 	questions,
 	decline,
 	declineFailed,
+	canDecline,
 	declining,
 }: {
 	readonly request: RequestId;
 	readonly questions: readonly Question[];
 	readonly decline: () => Promise<void>;
 	readonly declineFailed: boolean;
+	readonly canDecline: boolean;
 	readonly declining: boolean;
 }) {
 	const { t } = useMessages(messages);
@@ -187,7 +190,7 @@ function Answering({
 			advance.current = setTimeout(() => go(index + 1), ADVANCE_MS);
 	};
 	const submit = (now = false) => {
-		if (!answering || reply === "" || over > 0) return;
+		if (!answering || declining || reply === "" || over > 0) return;
 		clearTimeout(advance.current);
 		refocus.current = true;
 		send(reply, now);
@@ -327,10 +330,18 @@ function Answering({
 						</>
 					) : (
 						<>
-							<Button disabled={declining || !answering} hierarchy="tertiary" onClick={() => void decline()}>
+							<Button
+								disabled={declining || !canDecline || !answering}
+								hierarchy="tertiary"
+								onClick={() => void decline()}
+							>
 								{t("decline")}
 							</Button>
-							<Button disabled={reply === "" || over > 0} onClick={() => submit()} pending={!answering}>
+							<Button
+								disabled={declining || reply === "" || over > 0}
+								onClick={() => submit()}
+								pending={!answering}
+							>
 								{!answering
 									? t("sending")
 									: answered === 0 && note.trim()

@@ -6,6 +6,7 @@
 
 - An answer is no longer lost when the card still reads as open at the moment it settles: it is read again.
 - A Decline that did not go through says so on the card.
+- Nothing is sent from a card while its Decline is on its way.
 
 ## [0.1.0]
 

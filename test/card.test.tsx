@@ -252,3 +252,15 @@ it("says that a Decline did not go through", async () => {
 	const { on } = await opened(card({ failed: true }));
 	on.screen.getByText("The card wasn't declined. Try again.");
 });
+
+it("sends nothing while a Decline is on its way", async () => {
+	const { on, sent } = await opened(card({ pending: true }));
+	fireEvent.keyDown(root(on), { key: "Enter", shiftKey: true });
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	assert.deepEqual(sent, []);
+	// A refresh takes nothing away: the server checks what is sent then.
+	on.render(card({ canAnswer: false, refreshing: true }));
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	fireEvent.keyDown(root(on), { key: "Enter", shiftKey: true });
+	await waitFor(() => assert.deepEqual(sent, ["1a. Strategy: Stale"]));
+});
