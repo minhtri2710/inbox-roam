@@ -9,6 +9,7 @@
 - Nothing is sent from a card while its Decline is on its way.
 - Going to the note right after picking an option no longer moves the focus out of it.
 - Letters pick options with Caps Lock on too.
+- `link.mjs` fails when Pi Roam is not installed, instead of leaving links to nothing.
 
 ## [0.1.0]
 
