@@ -264,3 +264,15 @@ it("sends nothing while a Decline is on its way", async () => {
 	fireEvent.keyDown(root(on), { key: "Enter", shiftKey: true });
 	await waitFor(() => assert.deepEqual(sent, ["1a. Strategy: Stale"]));
 });
+
+it("leaves the focus in the note when the next question opens by itself", async () => {
+	const { on } = await opened(card());
+	root(on).focus();
+	await on.user.keyboard("a{Enter}n/");
+	const focused = () => document.activeElement?.getAttribute("aria-label");
+	assert.equal(focused(), "A note to send with your answers");
+	// Past the moment the next question opens.
+	await new Promise((resolve) => setTimeout(resolve, 500));
+	assert.deepEqual(openQuestion(on), ["4Flag name"]);
+	assert.equal(focused(), "A note to send with your answers");
+});

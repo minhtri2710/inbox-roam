@@ -172,7 +172,8 @@ function Answering({
 	const go = (index: number) => {
 		clearTimeout(advance.current);
 		const next = Math.min(questions.length - 1, Math.max(0, index));
-		refocus.current = next !== current;
+		// The next question can open by itself while the person already writes a note.
+		refocus.current = next !== current && root.current?.querySelector("textarea") !== document.activeElement;
 		change((before) => ({ ...before, current: next }));
 	};
 	const draft = (index: number, edit: (before: Draft) => Draft) =>

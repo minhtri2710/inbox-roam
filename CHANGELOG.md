@@ -7,6 +7,7 @@
 - An answer is no longer lost when the card still reads as open at the moment it settles: it is read again.
 - A Decline that did not go through says so on the card.
 - Nothing is sent from a card while its Decline is on its way.
+- Going to the note right after picking an option no longer moves the focus out of it.
 
 ## [0.1.0]
 
