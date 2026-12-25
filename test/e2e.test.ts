@@ -184,6 +184,14 @@ it("goes on raising after the server started again between two retries", async (
 	});
 });
 
+it("brings the answer once, though the card still read as open when it woke", async () => {
+	await withFaultyCopy(async (ask) => {
+		const session = await ask("Read as open");
+		await answer((await inInbox("Read as open", session)).request, "2: Yes");
+		await answeredOnce(session);
+	});
+});
+
 /** The conversation holds one card and one answer to it, also a while after the answer came. */
 async function answeredOnce(session: SessionId) {
 	await seen(session, "Second.");
@@ -216,7 +224,10 @@ async function withFaultyCopy(
 	}
 }
 
-/** A copy of the plugin whose raise fails as a card's title says, and is tried again after 1.5, then every 2 seconds. */
+/**
+ * A copy of the plugin whose raise fails as a card's title says, and is tried again after 1.5, then every 2 seconds.
+ * The card "Read as open" reads as open the first time its end is read.
+ */
 async function faultyCopy(): Promise<{ dir: string; log: string }> {
 	const dir = await mkdtemp(join(tmpdir(), "inbox-faulty-"));
 	// A line per raise, beside the copy: it outlasts a restart.
@@ -228,9 +239,10 @@ async function faultyCopy(): Promise<{ dir: string; log: string }> {
 	const source = await readFile(file, "utf8");
 	const patched = source
 		.replace("export const raise = (", "const realRaise = (")
+		.replace("outcome = await chord(", "outcome = stillOpen(task.input.card.title) ?? await chord(")
 		.replace("RAISE_MS = 60_000", "RAISE_MS = 1_500")
 		.replace("RETRY_MS = 30_000", "RETRY_MS = 2_000");
-	for (const part of ["realRaise", "RAISE_MS = 1_500", "RETRY_MS = 2_000"])
+	for (const part of ["realRaise", "stillOpen", "RAISE_MS = 1_500", "RETRY_MS = 2_000"])
 		assert.ok(patched.includes(part), "the patch no longer fits");
 	await writeFile(
 		file,
@@ -242,7 +254,7 @@ export const raise: typeof realRaise = async (card, call, context) => {
 	const { title } = card;
 	appendFileSync(LOG, title + "\\n");
 	const count = readFileSync(LOG, "utf8").split("\\n").filter((line) => line === title).length;
-	const lost = count <= Number(/(\\d) times/.exec(title)?.[1] ?? 1);
+	const lost = title.includes("lost") && count <= Number(/(\\d) times/.exec(title)?.[1] ?? 1);
 	if (title === "Refused" || (title === "Call lost, then refused" && !lost))
 		throw invalid("args", "Nobody may answer this request.");
 	if (lost && title.startsWith("Call lost")) throw new Error("link lost");
@@ -250,6 +262,11 @@ export const raise: typeof realRaise = async (card, call, context) => {
 	if (lost) throw new Error("link lost");
 	return receipt;
 };
+function stillOpen(title: string): Outcome | undefined {
+	if (title !== "Read as open" || readFileSync(LOG, "utf8").includes("outcome read")) return undefined;
+	appendFileSync(LOG, "outcome read\\n");
+	return { kind: "open" };
+}
 `,
 	);
 	return { dir, log };

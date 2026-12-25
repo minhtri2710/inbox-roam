@@ -127,6 +127,8 @@ export const Courier = defineTask<{ card: Card; callId: string }, State, null>({
 			let outcome: Outcome;
 			try {
 				outcome = await chord(async (ctx) => (await ctx.get(Outcomes, {})).read({ request }, ctx), context);
+				// The signal that woke the task is used up: only a deadline can wake it for the answer.
+				if (outcome.kind === "open") throw new Error("it still reads as open");
 			} catch (error) {
 				context.abortSignal?.throwIfAborted();
 				console.warn(`inbox: reading how card ${request} ended failed, trying again`, error);
