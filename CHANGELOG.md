@@ -5,6 +5,7 @@
 ### Fixed
 
 - An answer is no longer lost when the card still reads as open at the moment it settles: it is read again.
+- A Decline that did not go through says so on the card.
 
 ## [0.1.0]
 

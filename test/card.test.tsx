@@ -247,3 +247,8 @@ it("shows who can't answer the questions without controls, and an answered card'
 	on.render(card({ canAnswer: false, compact: false, status: "resolved", mine: { text: "3: No" } }));
 	await on.screen.findByText("3: No");
 });
+
+it("says that a Decline did not go through", async () => {
+	const { on } = await opened(card({ failed: true }));
+	on.screen.getByText("The card wasn't declined. Try again.");
+});

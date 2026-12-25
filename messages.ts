@@ -29,6 +29,7 @@ export const messages = inboxPlugin.messages({
 		sending: "Sending…",
 		decline: "Decline",
 		failed: "Your answer wasn't sent. It is still here: send it again.",
+		declineFailed: "The card wasn't declined. Try again.",
 		tooLong: (over: number) =>
 			`Your answer is ${over === 1 ? "1 character" : `${over} characters`} too long. Shorten it to send it.`,
 		yourReply: "Your answer",

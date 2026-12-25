@@ -88,6 +88,7 @@ export function DecisionCard({
 	refreshing,
 	decline,
 	pending,
+	failed,
 }: Props) {
 	const { t } = useMessages(messages);
 	// An answered card's reply is in Pi's own line in the conversation; its Inbox page leaves it to the form.
@@ -109,6 +110,7 @@ export function DecisionCard({
 			{canAnswer || refreshing ? (
 				<Answering
 					decline={decline}
+					declineFailed={failed}
 					declining={pending || !canAnswer}
 					questions={input.questions}
 					request={request}
@@ -128,11 +130,13 @@ function Answering({
 	request,
 	questions,
 	decline,
+	declineFailed,
 	declining,
 }: {
 	readonly request: RequestId;
 	readonly questions: readonly Question[];
 	readonly decline: () => Promise<void>;
+	readonly declineFailed: boolean;
 	readonly declining: boolean;
 }) {
 	const { t } = useMessages(messages);
@@ -284,10 +288,12 @@ function Answering({
 				rows={1}
 				value={note}
 			/>
-			{(failed || over > 0) && (
+			{(failed || declineFailed || over > 0) && (
 				<Notice.Root live={false} semantic="negative">
 					<Notice.Icon />
-					<Notice.Title role="alert">{over > 0 ? t("tooLong", over) : t("failed")}</Notice.Title>
+					<Notice.Title role="alert">
+						{over > 0 ? t("tooLong", over) : t(failed ? "failed" : "declineFailed")}
+					</Notice.Title>
 				</Notice.Root>
 			)}
 			<Stack align="center" direction="row" gap="auto" wrap="wrap">
