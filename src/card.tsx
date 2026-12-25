@@ -238,7 +238,7 @@ function Answering({
 			if (key === "Escape")
 				return answerOf(open, drafts[current]) === "" ? undefined : () => draft(current, () => EMPTY);
 			if (key === "/") return () => root.current?.querySelector("textarea")?.focus();
-			const row = choiceForKey(open, key);
+			const row = choiceForKey(open, key.toLowerCase());
 			return row === undefined ? undefined : () => choose(current, row);
 		}
 	};

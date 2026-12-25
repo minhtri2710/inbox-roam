@@ -276,3 +276,10 @@ it("leaves the focus in the note when the next question opens by itself", async 
 	assert.deepEqual(openQuestion(on), ["4Flag name"]);
 	assert.equal(focused(), "A note to send with your answers");
 });
+
+it("picks by letter with Caps Lock on", async () => {
+	const { on } = await opened(card());
+	root(on).focus();
+	await on.user.keyboard("B");
+	assert.equal(button(on, /^\/search/).getAttribute("aria-pressed"), "true");
+});
