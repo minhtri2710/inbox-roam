@@ -1,17 +1,20 @@
-// The card on a page: what is picked from the start, one question open at a time, the keys, the three seconds after Send.
+// The card in a page of a real browser on a real Pi, its request asked by a session's agent: what is picked from the start,
+// one question open at a time, the keys, the three seconds after Send.
 import assert from "node:assert/strict";
-import { afterEach, it } from "node:test";
-import { allow, constant, BACKGROUND_CONTEXT as context, Request, type RequestId } from "@earendil-works/pi-roam/v1";
-import { type PageStandIns, pageStandIns, type StandIn } from "@earendil-works/pi-roam/v1/testing/page";
+import { it } from "node:test";
+import { type Source, sessionOf } from "@earendil-works/pi-roam/v1";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { ids } from "@earendil-works/pi-roam/v1/testing";
+import { type ComponentPage, componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { fireEvent, waitFor } from "@testing-library/dom";
 import type { ComponentProps, ReactNode } from "react";
 import type { Question } from "../contract.ts";
 import { DecisionCard } from "../src/card.tsx";
-import web from "../web.tsx";
+import { answered, ask } from "./card.node.ts";
 
 type Props = ComponentProps<typeof DecisionCard>;
 
-const REQUEST = "01a2a777-e3d6-75dc-992f-f5b22e97618e" as RequestId;
+const BY: Source = { kind: "plugin", plugin: ids.plugin("test.maker") };
 const QUESTIONS: Question[] = [
 	{
 		ref: "1",
@@ -36,41 +39,23 @@ const QUESTIONS: Question[] = [
 	{ ref: "5", text: "Risk", kind: "scale", scale: { min: 1, max: 5, low: "none", high: "high" } },
 ];
 
-const unused = async () => {
-	throw new Error("not called here");
-};
+const CARD = { title: "How do we cache?", text: "Prices change **daily**.", questions: QUESTIONS };
 
-let page: PageStandIns | undefined;
-afterEach(async () => {
-	await page?.close(context);
-	page = undefined;
-});
-
-/** The request as the server serves it to someone who may answer; `refuse` fails that many answers first. */
-function served(sent: string[], refuse = 0): StandIn {
-	return {
-		serve: (host) =>
-			host.serve(
-				Request,
-				() =>
-					({
-						read: unused,
-						decline: unused,
-						withdraw: unused,
-						answer: async ({ answer }: { answer: { text: string } }) => {
-							if (refuse-- > 0) throw new Error("offline");
-							sent.push(answer.text);
-							return null;
-						},
-					}) as never,
-				{ admit: () => constant(allow({ granted: ["view", "respond"] } as never)) },
-			),
-	};
-}
-
-function card(props: Partial<Props> = {}): ReactNode {
+/** The page with `input` asked and its card drawn; `sent`: how many calls it made since, `card`: it with other props. */
+async function opened(props: Partial<Props> = {}, input: Props["input"] = CARD, name = "5 questions") {
+	const on = await componentPage({
+		builtIns: ["things", "transcript", "mentions", "preferences", "providers", "prompt"],
+	});
+	const workspace = await on.things.makeWorkspace({
+		kind: SessionWorkspace.name,
+		workspace: on.team,
+		name: "Shop",
+		input: { model: null },
+		by: BY,
+	});
+	const request = await ask(sessionOf(workspace)!, input);
 	const nothing = async () => {};
-	return (
+	const card = (more: Partial<Props> = {}): ReactNode => (
 		<DecisionCard
 			answer={nothing}
 			asker="Agent"
@@ -79,45 +64,39 @@ function card(props: Partial<Props> = {}): ReactNode {
 			decline={nothing}
 			draft={undefined}
 			failed={false}
-			input={{ title: "How do we cache?", text: "Prices change **daily**.", questions: QUESTIONS }}
+			input={input}
 			mine={undefined}
 			openSheet={() => {}}
 			pending={false}
 			place="Shop"
 			progress={{ answered: 0, declined: 0, of: 1 }}
 			refreshing={false}
-			request={REQUEST}
+			request={request}
 			setDraft={() => {}}
 			status="open"
 			why=""
-			workspace={"w" as Props["workspace"]}
-			{...props}
+			workspace={workspace}
+			{...more}
 		/>
 	);
+	on.render(card(props));
+	await on.screen.findByRole("group", { name });
+	await on.loaded();
+	// The card calls its request within `host.root`, past `page.calls`: these are the calls on the wire.
+	const calls = () => on.frames.sent().filter(({ kind }) => kind === "call").length;
+	const before = calls();
+	const sent = () => calls() - before;
+	return { on, card, request, sent };
 }
 
-async function opened(node: ReactNode, refuse?: number, name = "5 questions") {
-	const sent: string[] = [];
-	page = await pageStandIns(
-		{
-			builtIns: ["things", "transcript", "mentions", "preferences", "providers", "prompt"],
-			facets: [{ name: "beowulf.inbox", facet: web }],
-			serve: [served(sent, refuse)],
-		},
-		context,
-	);
-	page.render(node);
-	await page.screen.findByRole("group", { name });
-	return { on: page, sent };
-}
-
-const button = (on: PageStandIns, name: string | RegExp) => on.screen.getByRole("button", { name });
-const openQuestion = (on: PageStandIns) =>
+const button = (on: ComponentPage, name: string | RegExp) => on.screen.getByRole("button", { name });
+const openQuestion = (on: ComponentPage) =>
 	on.screen.getAllByRole("button", { expanded: true }).map((one: HTMLElement) => one.textContent);
-const root = (on: PageStandIns) => on.screen.getByRole("group", { name: "5 questions" });
+const root = (on: ComponentPage) => on.screen.getByRole("group", { name: "5 questions" });
+const SEND_NOW = "{Shift>}{Enter}{/Shift}";
 
 it("starts with the agent's pick, collapsed, on the first question without an answer", async () => {
-	const { on } = await opened(card());
+	const { on } = await opened();
 	assert.deepEqual(openQuestion(on), ["2Routespick any"]);
 	button(on, /Strategy.*1a Stale/);
 	on.screen.getByText("1 of 5 answered");
@@ -126,11 +105,10 @@ it("starts with the agent's pick, collapsed, on the first question without an an
 	on.screen.getByText("Prices lag a minute.");
 	on.screen.getByText("my pick");
 	on.screen.getByText("max-age=60");
-	assert.deepEqual(on.errors, []);
 });
 
 it("answers every kind by key, then sends one reply three seconds after Enter", async () => {
-	const { on, sent } = await opened(card());
+	const { on, request, sent } = await opened();
 	root(on).focus();
 	await on.user.keyboard("ab{Enter}");
 	assert.deepEqual(openQuestion(on), ["3Flag first?"]);
@@ -138,109 +116,127 @@ it("answers every kind by key, then sends one reply three seconds after Enter", 
 	await waitFor(() => assert.deepEqual(openQuestion(on), ["4Flag name"]));
 	await on.user.keyboard("fast{Enter}");
 	await on.user.keyboard("4/");
-	await on.user.keyboard("after Monday{Enter}");
+	await on.user.keyboard("after Monday");
+	const before = performance.now();
+	await on.user.keyboard("{Enter}");
 	button(on, "Undo");
-	assert.deepEqual(sent, []);
-	await waitFor(() => assert.equal(sent.length, 1), { timeout: 5000 });
-	assert.equal(
-		sent[0],
-		"1a. Strategy: Stale\n\n2a,b. Routes: /cart, /search\n\n3: No\n\n4: fast\n\n5: 4\n\nNote: after Monday",
-	);
-	assert.deepEqual(on.errors, []);
+	assert.equal(sent(), 0);
+	await waitFor(() => assert.equal(sent(), 1));
+	assert.ok(performance.now() - before > 2990, "three seconds later");
+	const reply =
+		"1a. Strategy: Stale\n\n2a,b. Routes: /cart, /search\n\n3: No\n\n4: fast\n\n5: 4\n\nNote: after Monday";
+	assert.equal(await answered(request), reply);
+	assert.equal(sent(), 1);
 });
 
 it("takes a sent answer back within three seconds, and sends at once when asked", async () => {
-	const { on, sent } = await opened(card());
+	const { on, request, sent } = await opened();
 	await on.user.click(button(on, "Send 1 of 5"));
+	button(on, "Undo");
 	await on.user.keyboard("{Escape}");
 	button(on, "Send 1 of 5");
+	// Past the moment it would have gone.
 	await new Promise((resolve) => setTimeout(resolve, 3300));
-	assert.deepEqual(sent, []);
+	assert.equal(sent(), 0);
 	await on.user.click(button(on, "Send 1 of 5"));
+	const before = performance.now();
 	await on.user.click(button(on, "Send now"));
-	await waitFor(() => assert.deepEqual(sent, ["1a. Strategy: Stale"]));
+	await waitFor(() => assert.equal(sent(), 1));
+	assert.ok(performance.now() - before < 3000, "at once");
+	assert.equal(await answered(request), "1a. Strategy: Stale");
+	assert.equal(sent(), 1);
 });
 
 it("keeps the three seconds when Enter is held down", async () => {
-	const { on, sent } = await opened(
-		card({ input: { title: "Go?", questions: QUESTIONS.slice(2, 3) } }),
-		0,
-		"1 question",
-	);
-	const group = on.screen.getByRole("group", { name: "1 question" });
-	const chosen = () => waitFor(() => assert.equal(button(on, "Yes").getAttribute("aria-pressed"), "true"));
-	fireEvent.keyDown(group, { key: "y" });
-	await chosen();
-	fireEvent.keyDown(group, { key: "Enter" });
-	await on.screen.findByRole("button", { name: "Undo" });
-	for (let held = 0; held < 5; held++) fireEvent.keyDown(group, { key: "Enter", repeat: true });
-	await new Promise((resolve) => setTimeout(resolve, 300));
+	const { on, request, sent } = await opened({}, { title: "Go?", questions: QUESTIONS.slice(2, 3) }, "1 question");
+	const chosen = () => assert.equal(button(on, "Yes").getAttribute("aria-pressed"), "true");
+	on.screen.getByRole("group", { name: "1 question" }).focus();
+	await on.user.keyboard("y");
+	await waitFor(chosen);
+	await on.user.keyboard("{Enter>6/}");
 	button(on, "Undo");
-	assert.deepEqual(sent, []);
+	assert.equal(sent(), 0);
 	// Holding Escape only takes the answer back: it doesn't go on to clear it.
-	fireEvent.keyDown(group, { key: "Escape" });
-	await on.screen.findByRole("button", { name: "Send" });
-	fireEvent.keyDown(group, { key: "Escape", repeat: true });
-	await new Promise((resolve) => setTimeout(resolve, 100));
-	await chosen();
+	await on.user.keyboard("{Escape>3/}");
+	button(on, "Send");
+	chosen();
 	// A press of its own still sends at once.
-	fireEvent.keyDown(group, { key: "Enter" });
-	await on.screen.findByRole("button", { name: "Undo" });
-	fireEvent.keyDown(group, { key: "Enter" });
-	await waitFor(() => assert.deepEqual(sent, ["3: Yes"]));
+	await on.user.keyboard("{Enter}");
+	button(on, "Undo");
+	await on.user.keyboard("{Enter}");
+	assert.equal(on.screen.queryAllByRole("button", { name: "Undo" }).length, 0);
+	assert.equal(await answered(request), "3: Yes");
+	assert.equal(sent(), 1);
 });
 
 it("says how much too long an answer is instead of sending it", async () => {
-	const { on, sent } = await opened(card());
+	const { on, request, sent } = await opened();
 	const note = on.screen.getByRole("textbox", { name: "A note to send with your answers" });
 	fireEvent.change(note, { target: { value: "n".repeat(60_000) } });
 	// "1a. Strategy: Stale", a blank line and "Note: " come on top.
 	await on.screen.findByText("Your answer is 27 characters too long. Shorten it to send it.");
-	fireEvent.keyDown(note, { key: "Enter" });
-	fireEvent.keyDown(root(on), { key: "Enter", shiftKey: true });
-	assert.equal(on.screen.queryByRole("button", { name: "Undo" }), null);
-	assert.equal(on.screen.queryByText(/send it again/), null);
+	note.focus();
+	await on.user.keyboard("{Enter}");
+	root(on).focus();
+	await on.user.keyboard(SEND_NOW);
+	button(on, "Send 1 of 5");
+	assert.equal(on.screen.queryAllByText(/send it again/).length, 0);
+	await on.loaded();
+	assert.equal(sent(), 0);
 	fireEvent.change(note, { target: { value: "n".repeat(59_000) } });
-	fireEvent.keyDown(root(on), { key: "Enter", shiftKey: true });
-	await waitFor(() => assert.equal(sent.length, 1));
+	await waitFor(() => assert.equal(on.screen.queryAllByText(/too long/).length, 0));
+	await on.user.keyboard(SEND_NOW);
+	assert.equal(await answered(request), `1a. Strategy: Stale\n\nNote: ${"n".repeat(59_000)}`);
+	assert.equal(sent(), 1);
 });
 
 it("still sends when the person leaves the page within the three seconds", async () => {
-	const { on, sent } = await opened(card());
+	const { on, request, sent } = await opened();
 	await on.user.click(button(on, "Send 1 of 5"));
+	button(on, "Undo");
 	on.render(null);
-	await waitFor(() => assert.deepEqual(sent, ["1a. Strategy: Stale"]));
+	assert.equal(await answered(request), "1a. Strategy: Stale");
+	assert.equal(sent(), 1);
 });
 
 it("takes the person's own words, and keeps them across a reopened card and a failed send", async () => {
-	const { on, sent } = await opened(card(), 1);
+	const { on, card, request, sent } = await opened();
 	await on.user.click(button(on, /Strategy/));
 	await on.user.click(button(on, /Something else/));
 	await on.user.type(on.screen.getByRole("textbox", { name: "Your answer: Strategy" }), "Purge");
 	on.render(null);
+	await waitFor(() => assert.equal(on.screen.queryAllByRole("group").length, 0));
 	on.render(card());
 	const field = await on.screen.findByRole("textbox", { name: "Your answer: Strategy" });
 	assert.equal((field as HTMLInputElement).value, "Purge");
-	fireEvent.keyDown(root(on), { key: "Enter", shiftKey: true });
+	root(on).focus();
+	// Their right to answer goes while the answer is on its way: the server refuses it.
+	on.frames.gate("Purge");
+	await on.user.keyboard(SEND_NOW);
+	await waitFor(() => assert.ok(on.frames.held().length > 0));
+	await on.setRole("viewer");
+	on.frames.release();
 	await on.screen.findByText(/wasn't sent/);
-	assert.deepEqual(sent, []);
-	fireEvent.keyDown(root(on), { key: "Enter", shiftKey: true });
-	await waitFor(() => assert.deepEqual(sent, ["1: Purge"]));
+	await on.setRole("editor");
+	root(on).focus();
+	await on.user.keyboard(SEND_NOW);
+	assert.equal(await answered(request), "1: Purge");
+	assert.equal(sent(), 2);
 });
 
 it("leaves Decline to its own press, and offers nothing to send on an empty card", async () => {
 	let declined = 0;
-	const { on } = await opened(card({ decline: async () => void declined++ }));
+	const { on } = await opened({ decline: async () => void declined++ });
 	button(on, "Decline").focus();
 	await on.user.keyboard("{Enter}");
 	assert.equal(declined, 1);
 	await on.user.click(button(on, /Strategy/));
 	await on.user.keyboard("{Escape}");
-	assert.equal(button(on, "Send").getAttribute("aria-disabled") ?? button(on, "Send").hasAttribute("disabled"), true);
+	assert.equal(button(on, "Send").hasAttribute("disabled"), true);
 });
 
 it("shows who can't answer the questions without controls, and an answered card's reply", async () => {
-	const { on } = await opened(card());
+	const { on, card } = await opened();
 	on.render(card({ canAnswer: false }));
 	await waitFor(() => assert.equal(on.screen.queryAllByRole("button").length, 0));
 	on.screen.getByText("Flag first?");
@@ -249,36 +245,38 @@ it("shows who can't answer the questions without controls, and an answered card'
 });
 
 it("says that a Decline did not go through", async () => {
-	const { on } = await opened(card({ failed: true }));
+	const { on } = await opened({ failed: true });
 	on.screen.getByText("The card wasn't declined. Try again.");
 });
 
 it("sends nothing while a Decline is on its way", async () => {
-	const { on, sent } = await opened(card({ pending: true }));
-	fireEvent.keyDown(root(on), { key: "Enter", shiftKey: true });
-	await new Promise((resolve) => setTimeout(resolve, 100));
-	assert.deepEqual(sent, []);
+	const { on, card, request, sent } = await opened({ pending: true });
+	root(on).focus();
+	await on.user.keyboard(SEND_NOW);
+	button(on, "Send 1 of 5");
+	await on.loaded();
+	assert.equal(sent(), 0);
 	// A refresh takes nothing away: the server checks what is sent then.
 	on.render(card({ canAnswer: false, refreshing: true }));
-	await new Promise((resolve) => setTimeout(resolve, 100));
-	fireEvent.keyDown(root(on), { key: "Enter", shiftKey: true });
-	await waitFor(() => assert.deepEqual(sent, ["1a. Strategy: Stale"]));
+	await waitFor(() => assert.equal(button(on, "Send 1 of 5").hasAttribute("disabled"), false));
+	await on.user.keyboard(SEND_NOW);
+	assert.equal(await answered(request), "1a. Strategy: Stale");
+	assert.equal(sent(), 1);
 });
 
 it("leaves the focus in the note when the next question opens by itself", async () => {
-	const { on } = await opened(card());
+	const { on } = await opened();
 	root(on).focus();
 	await on.user.keyboard("a{Enter}n/");
 	const focused = () => document.activeElement?.getAttribute("aria-label");
 	assert.equal(focused(), "A note to send with your answers");
-	// Past the moment the next question opens.
-	await new Promise((resolve) => setTimeout(resolve, 500));
-	assert.deepEqual(openQuestion(on), ["4Flag name"]);
+	assert.deepEqual(openQuestion(on), ["3Flag first?"]);
+	await waitFor(() => assert.deepEqual(openQuestion(on), ["4Flag name"]));
 	assert.equal(focused(), "A note to send with your answers");
 });
 
 it("picks by letter with Caps Lock on", async () => {
-	const { on } = await opened(card());
+	const { on } = await opened();
 	root(on).focus();
 	await on.user.keyboard("B");
 	assert.equal(button(on, /^\/search/).getAttribute("aria-pressed"), "true");
