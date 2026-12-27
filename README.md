@@ -32,8 +32,8 @@ Keys, once the focus is in the card (click it or tab into it):
 | ↑ ↓ | previous or next question |
 | Enter | next question; on the last one, send. On an option you reached with Tab: presses it, unless Space or a letter just picked something there |
 | Shift+Enter | send now, without the three seconds |
-| / | go to the note |
-| Esc | leave a field, clear the open answer, or undo a send |
+| / | go to the note; there Enter sends, Shift+Enter starts a new line |
+| Esc | leave a field, clear the open answer, or undo a send; u undoes one too |
 
 ## The queue
 

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { type Source, sessionOf } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { ids } from "@earendil-works/pi-roam/v1/testing";
+import { ids, PHONE } from "@earendil-works/pi-roam/v1/testing";
 import { type ComponentPage, componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { fireEvent, waitFor } from "@testing-library/dom";
 import type { ComponentProps, ReactNode } from "react";
@@ -145,6 +145,29 @@ it("takes a sent answer back within three seconds, and sends at once when asked"
 	assert.ok(performance.now() - before < 3000, "at once");
 	assert.equal(await answered(request), "1a. Strategy: Stale");
 	assert.equal(sent(), 1);
+});
+
+it("takes a sent answer back with u, also with Caps Lock on", async () => {
+	const { on, sent } = await opened();
+	for (const key of ["u", "U"]) {
+		await on.user.click(button(on, "Send 1 of 5"));
+		button(on, "Undo");
+		await on.user.keyboard(key);
+		button(on, "Send 1 of 5");
+	}
+	assert.equal(sent(), 0);
+});
+
+it("gives a finger targets of 44 px", async () => {
+	const { on } = await opened();
+	await on.setViewport(PHONE);
+	for (let question = 1; question <= 5; question++) {
+		await on.user.click(on.screen.getAllByRole("button", { expanded: false })[0]!);
+		for (const target of root(on).querySelectorAll("button, input, textarea")) {
+			const { height } = target.getBoundingClientRect();
+			assert.ok(height >= 44, `${target.ariaLabel ?? target.textContent}: ${height}`);
+		}
+	}
 });
 
 /** Goes to `to` with Tab, from the card itself. */

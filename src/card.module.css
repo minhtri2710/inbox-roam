@@ -284,3 +284,27 @@
 		display: flex;
 	}
 }
+
+/* A finger's targets. */
+@media (pointer: coarse) {
+	.head,
+	.pick {
+		padding-block: 10px;
+	}
+
+	.step,
+	.actions > button,
+	.card input,
+	.card textarea {
+		min-block-size: 44px;
+	}
+
+	.card textarea {
+		padding-block: 9px;
+	}
+
+	/* A second line of it would show its upper edge. */
+	.card textarea::placeholder {
+		white-space: nowrap;
+	}
+}

@@ -221,7 +221,7 @@ function Answering({
 			// Held down, Enter would go on through the questions to Send and then past its undo.
 			if (event.repeat && (key === "Escape" || (key === "Enter" && !(noted && shiftKey)))) return () => {};
 			if (phase === "undo") {
-				if (key === "Escape" || key === "u") return takeBack;
+				if (key === "Escape" || key.toLowerCase() === "u") return takeBack;
 				// On a button Enter presses that button.
 				return key === "Enter" && target.tagName !== "BUTTON" ? sendNow : undefined;
 			}
