@@ -151,6 +151,8 @@ function Answering({
 
 	const root = useRef<HTMLFieldSetElement>(null);
 	const refocus = useRef(false);
+	/** The button on which Enter goes on: one clicked, pressed with Space, or left for a letter. Enter presses any other. */
+	const passed = useRef<Element | null>(null);
 	const advance = useRef<ReturnType<typeof setTimeout>>(undefined);
 	useEffect(() => () => clearTimeout(advance.current), []);
 	// What had the focus may be gone (a closed question, the Send button): the card takes it, so its keys go on.
@@ -224,10 +226,16 @@ function Answering({
 				return key === "Enter" && target.tagName !== "BUTTON" ? sendNow : undefined;
 			}
 			if (phase !== "answering") return undefined;
+			if (key === " " && target.tagName === "BUTTON") {
+				passed.current = target;
+				return undefined;
+			}
 			if (key === "Enter") {
 				if (noted) return shiftKey ? undefined : () => submit();
 				if (target.closest("[data-action]")) return undefined;
 				if (shiftKey) return () => submit(true);
+				const pressable = target.tagName === "BUTTON" && target.ariaExpanded !== "true";
+				if (pressable && target !== passed.current) return undefined;
 				return last ? () => submit() : () => go(current + 1);
 			}
 			if (field && key === "Escape") return () => root.current?.focus({ preventScroll: true });
@@ -239,7 +247,11 @@ function Answering({
 				return answerOf(open, drafts[current]) === "" ? undefined : () => draft(current, () => EMPTY);
 			if (key === "/") return () => root.current?.querySelector("textarea")?.focus();
 			const row = choiceForKey(open, key.toLowerCase());
-			return row === undefined ? undefined : () => choose(current, row);
+			if (row === undefined) return undefined;
+			return () => {
+				passed.current = target;
+				choose(current, row);
+			};
 		}
 	};
 
@@ -247,7 +259,14 @@ function Answering({
 		<fieldset
 			aria-label={t("questions", questions.length)}
 			className={styles.card}
+			onBlur={({ target }) => {
+				// Still the active element: only the window lost the focus, and gives it back to the same button.
+				if (target === passed.current && target !== document.activeElement) passed.current = null;
+			}}
 			onKeyDown={onKeyDown}
+			onPointerDown={({ target }) => {
+				passed.current = (target as Element).closest("button");
+			}}
 			ref={root}
 			tabIndex={-1}
 		>

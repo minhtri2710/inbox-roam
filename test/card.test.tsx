@@ -147,6 +147,75 @@ it("takes a sent answer back within three seconds, and sends at once when asked"
 	assert.equal(sent(), 1);
 });
 
+/** Goes to `to` with Tab, from the card itself. */
+async function tabTo(on: ComponentPage, to: HTMLElement) {
+	for (let n = 0; n < 20 && document.activeElement !== to; n++) await on.user.tab();
+	assert.ok(document.activeElement === to, "Tab reaches it");
+}
+const pressed = (on: ComponentPage, name: RegExp) => button(on, name).getAttribute("aria-pressed");
+
+it("presses the option Tab went to with Enter, once however long it is held", async () => {
+	const { on, sent } = await opened();
+	root(on).focus();
+	await tabTo(on, button(on, /^\/cart/));
+	await on.user.keyboard("{Enter>4/}");
+	await waitFor(() => assert.equal(pressed(on, /^\/cart/), "true"));
+	assert.deepEqual(openQuestion(on), ["2Routespick any"]);
+	// A letter picked something: Enter goes on again.
+	await on.user.keyboard("b{Enter}");
+	assert.deepEqual(openQuestion(on), ["3Flag first?"]);
+	button(on, /Routes.*2a,b \/cart, \/search/);
+	await tabTo(on, button(on, /Flag name/));
+	await on.user.keyboard("{Enter}");
+	assert.deepEqual(openQuestion(on), ["4Flag name"]);
+	assert.equal(sent(), 0);
+});
+
+it("goes on with Enter after Space pressed an option, which stays picked", async () => {
+	const { on } = await opened();
+	root(on).focus();
+	await tabTo(on, button(on, /^\/cart/));
+	await on.user.keyboard("[Space]");
+	await waitFor(() => assert.equal(pressed(on, /^\/cart/), "true"));
+	await on.user.keyboard("{Enter}");
+	assert.deepEqual(openQuestion(on), ["3Flag first?"]);
+	button(on, /Routes.*2a \/cart/);
+});
+
+it("goes on with Enter after a click on an option, which stays picked", async () => {
+	const { on } = await opened();
+	await on.user.click(button(on, /^\/cart/));
+	assert.ok(document.activeElement === button(on, /^\/cart/), "the click left the focus there");
+	await on.user.keyboard("{Enter}");
+	assert.deepEqual(openQuestion(on), ["3Flag first?"]);
+	button(on, /Routes.*2a \/cart/);
+	// Reached with Tab afterwards, the same option is pressed again.
+	await on.user.click(button(on, /Routes/));
+	await on.user.click(button(on, /^\/cart/));
+	assert.equal(pressed(on, /^\/cart/), "false");
+	await on.user.tab();
+	await on.user.keyboard("{Shift>}{Tab}{/Shift}");
+	await on.user.keyboard("{Enter}");
+	await waitFor(() => assert.equal(pressed(on, /^\/cart/), "true"));
+	assert.deepEqual(openQuestion(on), ["2Routespick any"]);
+});
+
+it("sends nothing when Enter presses an option of the last question", async () => {
+	const { on, request, sent } = await opened({}, { title: "Go?", questions: QUESTIONS.slice(2, 3) }, "1 question");
+	on.screen.getByRole("group", { name: "1 question" }).focus();
+	await tabTo(on, button(on, "No"));
+	await on.user.keyboard("{Enter>5/}");
+	await waitFor(() => assert.equal(button(on, "No").getAttribute("aria-pressed"), "true"));
+	button(on, "Send");
+	assert.equal(on.screen.queryAllByRole("button", { name: "Undo" }).length, 0);
+	assert.equal(sent(), 0);
+	await on.user.click(button(on, "Yes"));
+	await on.user.keyboard("{Enter}");
+	button(on, "Undo");
+	await on.user.keyboard("{Enter}");
+	assert.equal(await answered(request), "3: Yes");
+});
+
 it("keeps the three seconds when Enter is held down", async () => {
 	const { on, request, sent } = await opened({}, { title: "Go?", questions: QUESTIONS.slice(2, 3) }, "1 question");
 	const chosen = () => assert.equal(button(on, "Yes").getAttribute("aria-pressed"), "true");

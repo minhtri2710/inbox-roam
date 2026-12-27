@@ -30,7 +30,7 @@ Keys, once the focus is in the card (click it or tab into it):
 | --- | --- |
 | a letter or number | picks that option; on a scale, the step with that number |
 | ↑ ↓ | previous or next question |
-| Enter | next question; on the last one, send |
+| Enter | next question; on the last one, send. On an option you reached with Tab: presses it, as Space does |
 | Shift+Enter | send now, without the three seconds |
 | / | go to the note |
 | Esc | leave a field, clear the open answer, or undo a send |
