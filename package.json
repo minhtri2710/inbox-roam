@@ -1,6 +1,10 @@
 {
 	"name": "inbox-roam",
 	"version": "0.1.0",
+	"description": "An agent asks several questions in one card; you answer in the conversation or the Inbox, and it gets one compact reply.",
+	"keywords": [
+		"pi-roam-plugin"
+	],
 	"private": true,
 	"type": "module",
 	"license": "MIT",
