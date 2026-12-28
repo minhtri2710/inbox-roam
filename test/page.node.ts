@@ -40,8 +40,11 @@ export async function cards(viewport: { width: number; height: number; phone: bo
 	const script = Array.from({ length: 5 }, () => LONG);
 	const provider = await testModelProvider(page.server, { workspace: pi, by: page.as, script }, context);
 
-	/** A new session whose agent wrote a long answer and then asked `questions`, on the page. */
-	async function open(questions: readonly Question[]) {
+	/**
+	 * A new session whose agent wrote a long answer and then asked `questions`, on the page. `before`: what the person does
+	 * there before the card comes.
+	 */
+	async function open(questions: readonly Question[], before?: () => Promise<unknown>) {
 		const { workspace, session } = await host.root(async (ctx) => {
 			const input = { model: { provider, model: ids.model("faux-1"), thinking: "off" } } as const;
 			const things = await ctx.get(Things, {});
@@ -69,9 +72,17 @@ export async function cards(viewport: { width: number; height: number; phone: bo
 			return { workspace, session };
 		}, context);
 		const input = { title: "Which one?", questions: [...questions] };
+		if (before !== undefined) {
+			await page.open(`/w/${pi}/${workspace}`);
+			await browser.wait("document.body.innerText.includes('A longer answer')");
+			await wait(800);
+			await before();
+		}
 		const request: RequestId = await agentAsks(host, session, Decision, { input, why: "" }, context);
-		await page.open(`/w/${pi}/${workspace}`);
+		if (before === undefined) await page.open(`/w/${pi}/${workspace}`);
 		await browser.wait(`${CARD} !== null`);
+		// It brings its open question into view a moment later.
+		await wait(350);
 		await still();
 		/** What the agent got, or that the card is still open. */
 		const outcome = () =>

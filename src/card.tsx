@@ -73,6 +73,8 @@ const UNDO_MS = 3000;
 const ADVANCE_MS = 320;
 /** So long after a question opened by itself no press on the card's buttons counts: it was meant for the question before. */
 const CALM_MS = 600;
+/** So long after the card appears or a question opens by itself the conversation has come to rest at its end. */
+const REST_MS = 300;
 
 /** What a person filled in, kept per person and device until it is sent; null until they touch the card. */
 export const CardDrafts = inboxWeb.pageSlot<CardState | null>("card-drafts", {
@@ -190,6 +192,32 @@ function Answering({
 		const field = phase === "answering" ? root.current?.querySelector<HTMLElement>("[data-answer] input") : undefined;
 		(field ?? root.current)?.focus({ preventScroll: true });
 	}, [current, phase, drafts[current]?.other]);
+
+	// The room for the previews can put the open question above a phone's screen: its heading and first answer come into view.
+	const appeared = useRef(false);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: as the card appears, and with each change of the open question
+	useLayoutEffect(() => {
+		const card = root.current;
+		const isNew = !appeared.current;
+		appeared.current = true;
+		if (card === null) return;
+		if (!isNew) showOpen(card);
+		// The person opened it: it moves no more.
+		if (!isNew && opened.current === Number.NEGATIVE_INFINITY) return;
+		const over = new AbortController();
+		const timer = setTimeout(() => {
+			over.abort();
+			if (!isWriting() && isAtEnd(card)) showOpen(card);
+		}, REST_MS);
+		const leave = () => {
+			clearTimeout(timer);
+			over.abort();
+		};
+		// Whatever the person does first, anywhere on the page, leaves the view to them.
+		for (const sign of ["pointerdown", "touchstart", "wheel", "keydown"])
+			window.addEventListener(sign, leave, { capture: true, passive: true, signal: over.signal });
+		return leave;
+	}, [current]);
 
 	const answering = phase === "answering";
 	const answered = questions.filter((question, index) => answerOf(question, drafts[index]) !== "").length;
@@ -433,6 +461,32 @@ function Answering({
 			</Stack>
 		</fieldset>
 	);
+}
+
+/** Not while the person writes a note, which would leave the screen. */
+function showOpen(card: HTMLElement) {
+	if (card.querySelector("textarea") === document.activeElement) return;
+	const head = card.querySelector("[aria-expanded=true]");
+	for (const one of [head?.nextElementSibling?.querySelector("button, input"), head])
+		one?.scrollIntoView({ block: "nearest", behavior: "instant" });
+}
+
+/** Whether the person has words in the field they are in, as in a message to the agent. */
+function isWriting(): boolean {
+	const at = document.activeElement;
+	if (at instanceof HTMLTextAreaElement || at instanceof HTMLInputElement) return at.value !== "";
+	return at instanceof HTMLElement && at.isContentEditable && at.innerText.trim() !== "";
+}
+
+/** Whether what scrolls around `card` stands at its end, as a conversation does by itself, with the card's own end in view. */
+function isAtEnd(card: HTMLElement): boolean {
+	let at = card.parentElement;
+	while (at !== null && !(at.scrollHeight > at.clientHeight && /auto|scroll/.test(getComputedStyle(at).overflowY)))
+		at = at.parentElement;
+	if (at === null || card.getBoundingClientRect().bottom <= at.getBoundingClientRect().top) return false;
+	// In Safari the conversation can count from its end.
+	const isReversed = getComputedStyle(at).flexDirection === "column-reverse";
+	return (isReversed ? -at.scrollTop : at.scrollHeight - at.clientHeight - at.scrollTop) <= 4;
 }
 
 /**

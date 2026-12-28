@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- On a phone the open question's heading and first option come into view as the card appears and as a question opens. The
+  card leaves the view alone once you did anything, while you write, and where you scrolled up.
 - Correcting a pick right after it counts: the next question waits until that press is over. For 0.6 s after a question
   opened by itself no click or tap on the card's buttons counts, so a late one doesn't answer it. Keys work at once.
 - Looking at an option with a longer or shorter preview no longer moves the options: a tap or a click picks the one it was
