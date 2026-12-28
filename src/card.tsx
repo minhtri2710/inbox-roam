@@ -73,7 +73,7 @@ const UNDO_MS = 3000;
 const ADVANCE_MS = 320;
 /** So long after a question opened by itself no press on the card's buttons counts: it was meant for the question before. */
 const CALM_MS = 600;
-/** So long after the card appears or a question opens by itself the conversation has come to rest at its end. */
+/** So long after the card appears the conversation has come to rest at its end: it undoes an earlier scroll. */
 const REST_MS = 300;
 
 /** What a person filled in, kept per person and device until it is sent; null until they touch the card. */
@@ -201,9 +201,7 @@ function Answering({
 		const isNew = !appeared.current;
 		appeared.current = true;
 		if (card === null) return;
-		if (!isNew) showOpen(card);
-		// The person opened it: it moves no more.
-		if (!isNew && opened.current === Number.NEGATIVE_INFINITY) return;
+		if (!isNew) return showOpen(card);
 		const over = new AbortController();
 		const timer = setTimeout(() => {
 			over.abort();

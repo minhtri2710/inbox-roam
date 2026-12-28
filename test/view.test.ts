@@ -79,6 +79,39 @@ on("shows a question from its heading as it opens, by itself, by a tap and by a 
 	}
 });
 
+on("has moved for the last time as a question opened by itself, before a press counts", async (page) => {
+	const { browser, open, tap, centre } = page;
+	const late: string[] = [];
+	for (const from of ["the end", "its own place"])
+		for (const name of ["Alpha", "Bravo", "Delta"]) {
+			await open(THREE);
+			if (from === "the end") await toEnd(page);
+			await wait(300);
+			const at = await centre(name);
+			// Every frame from the opening on: when an option last moved, and each place of the heading.
+			await browser.evaluate(
+				`(() => { window.moved = undefined; let opened, last; const places = []; const look = () => { const now = performance.now(); const card = ${CARD}; const head = card.querySelectorAll("button[aria-expanded]")[1]; if (head.ariaExpanded === "true") { opened ??= now; const y = [head, ...card.querySelectorAll("button[aria-pressed]")].map((one) => Math.round(one.getBoundingClientRect().top)).join(); if (y !== last) places.push([Math.round(now - opened), Number(y.split(",")[0])]); last = y; if (now - opened > 1500) { window.moved = places; return; } } requestAnimationFrame(look); }; look(); })()`,
+			);
+			await tap(at);
+			await browser.wait("window.moved !== undefined");
+			const places = await browser.evaluate<[number, number][]>("window.moved");
+			console.log("MOVED", from, name, JSON.stringify(places));
+			if (places.at(-1)![0] > 50) late.push(`${name}, from ${from}: ${JSON.stringify(places)}`);
+			assert.match(await inView(page), /^Second Echo/, `${name}, from ${from}`);
+		}
+	assert.deepEqual(late, []);
+});
+
+on("stays where the page goes after a question opened by itself", async (page) => {
+	const { browser, open, tap, centre } = page;
+	await open(THREE);
+	await tap(await centre("Alpha"));
+	await browser.wait(`${button("Echo")} !== undefined`);
+	await toEnd(page);
+	await wait(50);
+	assert.deepEqual(await moves(page, 1200), [0, 0]);
+});
+
 on("picks nothing but what was under the finger as it went down, around the card's own move", async (page) => {
 	const { browser, open, picked, tap } = page;
 	await open(ONE);
