@@ -33,7 +33,17 @@ import {
 	useMessages,
 	usePageSlot,
 } from "@earendil-works/pi-roam/v1/web";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+	type KeyboardEvent,
+	type MouseEvent,
+	type PointerEvent,
+	type ReactNode,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import type { Decision, Question } from "../contract.ts";
 import { messages } from "../messages.ts";
 import styles from "./card.module.css";
@@ -61,6 +71,8 @@ type Phase = "answering" | "undo" | "sending";
 const UNDO_MS = 3000;
 /** How long the check is seen before the next question opens. */
 const ADVANCE_MS = 320;
+/** So long after a question opened by itself no press on the card's buttons counts: it was meant for the question before. */
+const CALM_MS = 600;
 
 /** What a person filled in, kept per person and device until it is sent; null until they touch the card. */
 export const CardDrafts = inboxWeb.pageSlot<CardState | null>("card-drafts", {
@@ -153,8 +165,23 @@ function Answering({
 	const refocus = useRef(false);
 	/** The button on which Enter goes on: one clicked, pressed with Space, or left for a letter. Enter presses any other. */
 	const passed = useRef<Element | null>(null);
-	const advance = useRef<ReturnType<typeof setTimeout>>(undefined);
-	useEffect(() => () => clearTimeout(advance.current), []);
+	/** The question that opens by itself in a moment. */
+	const advance = useRef<{ readonly to: number; readonly timer: ReturnType<typeof setTimeout> }>(undefined);
+	const stay = () => {
+		clearTimeout(advance.current?.timer);
+		advance.current = undefined;
+	};
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only when the card leaves the page
+	useEffect(() => stay, []);
+	/** When the latest press went down, and when the open question opened by itself: never, where the person opened it. */
+	const down = useRef(0);
+	const opened = useRef(Number.NEGATIVE_INFINITY);
+	const byItself = useRef(false);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the time of each change of the open question
+	useLayoutEffect(() => {
+		opened.current = byItself.current ? performance.now() : Number.NEGATIVE_INFINITY;
+		byItself.current = false;
+	}, [current]);
 	// What had the focus may be gone (a closed question, the Send button): the card takes it, so its keys go on.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs after the change that moved the focus
 	useLayoutEffect(() => {
@@ -172,11 +199,19 @@ function Answering({
 	const over = tooLongBy(reply);
 
 	const go = (index: number) => {
-		clearTimeout(advance.current);
+		stay();
 		const next = Math.min(questions.length - 1, Math.max(0, index));
 		// The next question can open by itself while the person already writes a note.
 		refocus.current = next !== current && root.current?.querySelector("textarea") !== document.activeElement;
 		change((before) => ({ ...before, current: next }));
+	};
+	const goSoon = (to: number) => {
+		stay();
+		const timer = setTimeout(() => {
+			byItself.current = true;
+			go(to);
+		}, ADVANCE_MS);
+		advance.current = { to, timer };
 	};
 	const draft = (index: number, edit: (before: Draft) => Draft) =>
 		change((before) => ({
@@ -186,15 +221,37 @@ function Answering({
 	const choose = (index: number, row: number) => {
 		const question = questions[index]!;
 		const custom = choices(question)[row]?.custom;
-		clearTimeout(advance.current);
+		stay();
 		if (custom && !drafts[index]?.other) refocus.current = true;
 		draft(index, (before) => pick(question, before, row));
-		if (question.kind !== "multi" && !custom && index < questions.length - 1)
-			advance.current = setTimeout(() => go(index + 1), ADVANCE_MS);
+		if (question.kind !== "multi" && !custom && index < questions.length - 1) goSoon(index + 1);
+	};
+	/** Also of a press that went down before the question opened and is let go after it. */
+	const isStray = () => down.current - opened.current < CALM_MS;
+	const onPointerDown = ({ target, timeStamp }: PointerEvent<HTMLElement>) => {
+		down.current = timeStamp;
+		if (isStray()) return;
+		passed.current = (target as Element).closest("button");
+		const waiting = advance.current;
+		if (waiting === undefined) return;
+		// The next question would open under this press, which may correct the answer: it waits until the press is over.
+		clearTimeout(waiting.timer);
+		const over = new AbortController();
+		const release = () => {
+			over.abort();
+			if (advance.current === waiting) goSoon(waiting.to);
+		};
+		for (const end of ["pointerup", "pointercancel"]) window.addEventListener(end, release, { signal: over.signal });
+	};
+	/** A key's click has no detail. */
+	const dropStray = (event: MouseEvent<HTMLElement>) => {
+		if (event.detail === 0 || !isStray() || (event.target as Element).closest("button") === null) return;
+		event.preventDefault();
+		event.stopPropagation();
 	};
 	const submit = (now = false) => {
 		if (!answering || declining || reply === "" || over > 0) return;
-		clearTimeout(advance.current);
+		stay();
 		refocus.current = true;
 		send(reply, now);
 	};
@@ -263,10 +320,10 @@ function Answering({
 				// Still the active element: only the window lost the focus, and gives it back to the same button.
 				if (target === passed.current && target !== document.activeElement) passed.current = null;
 			}}
+			onClickCapture={dropStray}
 			onKeyDown={onKeyDown}
-			onPointerDown={({ target }) => {
-				passed.current = (target as Element).closest("button");
-			}}
+			onMouseDownCapture={dropStray}
+			onPointerDown={onPointerDown}
 			ref={root}
 			tabIndex={-1}
 		>

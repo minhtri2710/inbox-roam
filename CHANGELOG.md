@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Correcting a pick right after it counts: the next question waits until that press is over. For 0.6 s after a question
+  opened by itself no click or tap on the card's buttons counts, so a late one doesn't answer it. Keys work at once.
 - Looking at an option with a longer or shorter preview no longer moves the options: a tap or a click picks the one it was
   aimed at. Below the options a preview is at most 12rem high and scrolls.
 - An answer is no longer lost when the card still reads as open at the moment it settles: it is read again.
