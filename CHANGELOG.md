@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Looking at an option with a longer or shorter preview no longer moves the options: a tap or a click picks the one it was
+  aimed at. Below the options a preview is at most 12rem high and scrolls.
 - An answer is no longer lost when the card still reads as open at the moment it settles: it is read again.
 - A Decline that did not go through says so on the card.
 - Nothing is sent from a card while its Decline is on its way.

@@ -193,13 +193,26 @@
 	font: var(--semantic-typography-ui-secondary);
 }
 
-.preview {
+.previews {
+	display: grid;
+	align-self: start;
 	min-inline-size: 0;
-	max-block-size: 24rem;
-	overflow: auto;
-	padding: var(--semantic-dimension-space-padding-small);
 	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 	border-radius: var(--semantic-dimension-radius-medium);
+}
+
+.preview {
+	grid-area: 1 / 1;
+	min-inline-size: 0;
+	/* Below the options: a taller one would push them off a phone's screen. */
+	max-block-size: 12rem;
+	overflow: auto;
+	padding: var(--semantic-dimension-space-padding-small);
+	visibility: hidden;
+}
+
+.preview[data-seen] {
+	visibility: visible;
 }
 
 .scale {
@@ -270,6 +283,10 @@
 @container (inline-size >= 34rem) {
 	.choosing[data-previews] {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+
+	.preview {
+		max-block-size: 24rem;
 	}
 
 	.options[data-two] {

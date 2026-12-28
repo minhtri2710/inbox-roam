@@ -555,7 +555,8 @@ function Options({ question, draft, disabled, onChoose, onText }: ControlProps) 
 	const [looked, look] = useState<number>();
 	const list = choices(question);
 	const previews = list.some(({ preview }) => preview);
-	const shown = list[looked ?? draft.chosen[0] ?? 0];
+	const shown = looked ?? draft.chosen[0] ?? 0;
+	const seen = list[shown]?.preview ? shown : -1;
 	return (
 		<div className={styles.choosing} data-previews={previews || undefined}>
 			<div className={styles.options} data-two={question.kind === "confirm" || undefined}>
@@ -600,14 +601,24 @@ function Options({ question, draft, disabled, onChoose, onText }: ControlProps) 
 					);
 				})}
 			</div>
-			{previews && shown && (
-				<section aria-label={t("previewOf", shown.label)} className={`${styles.markdown} ${styles.preview}`}>
-					<Text className={styles.quiet}>{t("previewOf", shown.label)}</Text>
-					{shown.preview ? (
-						<Markdown text={shown.preview} />
-					) : (
-						<Text className={styles.quiet}>{t("noPreview")}</Text>
+			{previews && (
+				<section
+					aria-label={t("previewOf", list[shown]!.custom ? t("somethingElse") : list[shown]!.label)}
+					className={`${styles.markdown} ${styles.previews}`}
+				>
+					{/* All in one place, one of them seen: the room is the tallest one's, so no option moves as another is looked at. */}
+					{list.map(
+						({ label, preview }, row) =>
+							preview && (
+								<div className={styles.preview} data-seen={row === seen || undefined} key={label}>
+									<Text className={styles.quiet}>{t("previewOf", label)}</Text>
+									<Markdown text={preview} />
+								</div>
+							),
 					)}
+					<div className={styles.preview} data-seen={seen < 0 || undefined}>
+						<Text className={styles.quiet}>{t("noPreview")}</Text>
+					</div>
 				</section>
 			)}
 		</div>
