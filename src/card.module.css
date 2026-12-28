@@ -85,11 +85,6 @@
 	border-radius: var(--semantic-dimension-radius-medium);
 }
 
-/* The conversation fades out at its upper edge. */
-.head {
-	scroll-margin-block-start: 24px;
-}
-
 .head:disabled,
 .pick:disabled,
 .step:disabled {

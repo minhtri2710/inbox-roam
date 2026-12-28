@@ -54,6 +54,9 @@ For one plain question it uses Pi's own `pi__things__workspace__ask`, and it wit
 - Limits: 30 questions a card, 26 options a question, 10 steps a scale. A card expires after 30 days. An answer holds
   60,000 characters; a card whose questions and options would fill more than 45,000 of them is refused, so the rest is
   there for your own words.
+- On a phone a card with long previews can be taller than the screen. The conversation stands at its end, so the open
+  question's heading and first options can be above the view: scroll up to them. The card doesn't scroll there by itself,
+  because the conversation would then stop following what comes below.
 - Pi's Inbox gives plugins no way to add keys that move between cards, to put the oldest first, or to highlight a long
   wait.
 
