@@ -452,6 +452,20 @@ function useSending(request: RequestId) {
 	};
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only when the card leaves the page
 	useEffect(() => () => take()?.(), []);
+	// A phone that is locked or shows another app stops the page's timers, and may drop the page.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: it reads only the ref
+	useEffect(() => {
+		const onHide = () => {
+			if (document.visibilityState === "hidden") take()?.();
+		};
+		const onLeave = () => take()?.();
+		document.addEventListener("visibilitychange", onHide);
+		window.addEventListener("pagehide", onLeave);
+		return () => {
+			document.removeEventListener("visibilitychange", onHide);
+			window.removeEventListener("pagehide", onLeave);
+		};
+	}, []);
 
 	const deliver = async (text: string) => {
 		setPhase("sending");

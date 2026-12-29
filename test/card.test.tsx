@@ -291,6 +291,32 @@ it("still sends when the person leaves the page within the three seconds", async
 	assert.equal(sent(), 1);
 });
 
+it("sends at once when the page goes out of sight within the three seconds, and only once", async () => {
+	const { on, request, sent } = await opened();
+	const seen = (state: DocumentVisibilityState) => {
+		Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
+		document.dispatchEvent(new Event("visibilitychange"));
+	};
+	try {
+		// Nothing was sent yet: a card that is only being filled in stays as it is.
+		seen("hidden");
+		seen("visible");
+		await on.user.click(button(on, "Send 1 of 5"));
+		button(on, "Undo");
+		assert.equal(sent(), 0);
+		const start = performance.now();
+		seen("hidden");
+		window.dispatchEvent(new Event("pagehide"));
+		await waitFor(() => assert.equal(sent(), 1), { timeout: 1000 });
+		assert.ok(performance.now() - start < 1000);
+		assert.equal(await answered(request), "1a. Strategy: Stale");
+		await new Promise((resolve) => setTimeout(resolve, 3200));
+		assert.equal(sent(), 1);
+	} finally {
+		Reflect.deleteProperty(document, "visibilityState");
+	}
+});
+
 it("takes the person's own words, and keeps them across a reopened card and a failed send", async () => {
 	const { on, card, request, sent } = await opened();
 	await on.user.click(button(on, /Strategy/));

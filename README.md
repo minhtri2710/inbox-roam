@@ -20,8 +20,8 @@ Note: after Monday
   for your own words. Options can have a detail and a preview.
 - You can send with questions left open, or only a note.
 - An answer that is too long says so on the card, and by how much.
-- After Send you have three seconds to undo. Leaving the page in that time sends the answer; closing the browser tab
-  doesn't, and the card stays open with your draft.
+- After Send you have three seconds to undo. Leaving the page in that time sends the answer at once, and so does another tab
+  or app, or locking the phone. If the browser is closed before the answer got out, the card stays open with your draft.
 - A draft is kept on your device until it is sent.
 
 Keys, once the focus is in the card (click it or tab into it):

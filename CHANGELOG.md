@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- An answer in its three seconds after Send goes out at once when the page goes out of sight: another tab or app, or a locked
+  phone. The undo ends with it.
+
 ### Fixed
 
 - Correcting a pick right after it counts: the next question waits until that press is over. For 0.6 s after a question
